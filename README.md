@@ -22,6 +22,7 @@ uv sync
 This will automatically setup the project's virtual environment, install the required Python version (if necessary), and install additional dependencies.
 
 # How to run
+> **NOTE**: Main is broken right now!!!
 __Using `uv`__ (Recommended)
 ```shell
 uv run python main.py

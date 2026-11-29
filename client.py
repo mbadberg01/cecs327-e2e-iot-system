@@ -7,27 +7,57 @@ import ip_utils
 TIME_OUT_SECONDS = 5
 
 
+def averageMoisture(client_socket):
+	print("To be implemented!")
+
+
+def averageWaterConsumption(client_socket):
+	print("To be implemented!")
+
+
+def diffElectricConsumption(client_socket):
+	print("To be implemented!")
+
+
+MEOW_MAPPINGS = {
+	"1": "average_moisture",
+	"2": "average_water_consumption",
+	"3": "diff_electric_consumption",
+}
+
+
+VALID_QUERIES = {
+	"1": averageMoisture,
+	"2": averageWaterConsumption,
+	"3": diffElectricConsumption,
+}
+
+
+# right about now I wish I was using an actual programming language...
 def main():
 	print("-- Initializing Client --")
-	ip_n_port = ip_utils.get_remote_host_loop()
-	with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
-		try:
+	try:
+		ip_n_port = ip_utils.get_remote_host_loop()
+		with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
 			tcp_socket.settimeout(TIME_OUT_SECONDS)
 			tcp_socket.connect(ip_n_port)
 			while True:
-				msg = input("Enter message to send to server: ").strip()
+				msg = input("Enter a query to the server\n› 1) Average moisture inside our fridges.").strip()
+				if not msg in VALID_QUERIES:
+					print(">>> Invalid query. Please try again!\n")
+					continue
 				tcp_socket.sendall(msg.encode("utf-8"))
 				response_data = tcp_socket.recv(ip_utils.MAX_PACKET_SIZE)
 				msg = response_data.decode("utf-8")
 				print(f'Client: received remote response \"{msg}\".')
-		except KeyboardInterrupt:
-			print("Client - KeyboardInterrupt: Stopping client.")
-		except socket.timeout:
-			print("Client: Request timed-out.")
-		except Exception as ex:
-			print(f"Client - Unhandled: {ex}")
-		finally:
-			print("Client: Finished.")
+	except KeyboardInterrupt:
+		print("\nClient - KeyboardInterrupt: Stopping client.")
+	except socket.timeout:
+		print("\nClient: Request timed-out.")
+	except Exception as ex:
+		print(f"\nClient - Unhandled: {ex}")
+	finally:
+		print("\nClient: Finished.")
 	
 	# done. main will finish.
 	input("Press 'Enter' to exit.")
