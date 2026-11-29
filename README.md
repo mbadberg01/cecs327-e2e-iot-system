@@ -34,4 +34,4 @@ python main.py
 ```
 
 # Required Modules
-At this time, the project only utilizes modules from Python's standard library. No additional packages need to be installed.
+- psycopg
