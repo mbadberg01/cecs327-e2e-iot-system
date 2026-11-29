@@ -22,15 +22,29 @@ uv sync
 This will automatically setup the project's virtual environment, install the required Python version (if necessary), and install additional dependencies.
 
 # How to run
-> **NOTE**: Main is broken right now!!!
-__Using `uv`__ (Recommended)
+## From a `uv` Environment __(Recommended)__
+
+__Running the Client__
 ```shell
-uv run python main.py
+uv run python client.py
 ```
-__Manual__
-> Requires Python 3.12.6 to be installed and accessible from your terminal.
+
+__Running the Server__
 ```shell
-python main.py
+uv run python server.py
+```
+
+## From a Manual Python Environment 
+> **Note**: `Python 3.12.6` *must* be installed **and accessible** from your terminal.
+
+__Running the Client__
+```shell
+python client.py
+```
+
+__Running the Server__
+```shell
+python server.py
 ```
 
 # Required Modules
