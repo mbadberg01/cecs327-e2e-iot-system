@@ -29,4 +29,3 @@ class RequestHandler:
 			"status": 200,
 			"data": handler()
 		}
-

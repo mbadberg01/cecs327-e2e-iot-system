@@ -2,6 +2,7 @@
 import socket
 import ipaddress
 
+
 MAX_PACKET_SIZE = 512
 
 

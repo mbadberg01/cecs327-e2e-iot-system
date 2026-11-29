@@ -12,4 +12,3 @@ class DatabaseClient:
 			with db_connection.cursor() as cursor:
 				cursor.execute(sql, params)
 				return cursor.fetchall()
-

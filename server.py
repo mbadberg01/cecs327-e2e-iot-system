@@ -1,7 +1,6 @@
 # libraries
 import json
 import os
-import psycopg
 import socket
 
 # ours
@@ -12,6 +11,7 @@ from RequestHandler import RequestHandler
 
 
 DB_CONFIG_NAME = "db-config.json"
+
 
 def try_generate_config():
 	try:
