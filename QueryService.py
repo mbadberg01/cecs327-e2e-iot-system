@@ -7,33 +7,58 @@ from DatabaseClient import DatabaseClient
 import ip_utils
 import queries
 
+""" WHEN DID THE MERGE HAPPEN?
+In my database: `2026-11-29 03:58:06.217+00` is the createdAt timestamp.
+That is where the first item occurred. It has a `payload` with the following 'timestamp': 1795924686
+
+Anything from the remote DB before this is not in **my** local DB
+"""
+
+
+# mine was called **exactly** `IoT_Data_virtual`
+QUERY_GET_MONTH_LOCAL = """
+SELECT payload, "createdAt"
+	FROM public."IoT_Data_virtual"
+	WHERE "createdAt" >= NOW() - INTERVAL '1 month'
+	ORDER BY "createdAt" DESC;
+"""
+
+
+# mine was called **exactly** `IoT_Data_virtual`
+QUERY_GET_MONTH_REMOTE = """
+SELECT payload, "createdAt"
+	FROM public."IOT_Data_virtual"
+	WHERE "createdAt" >= NOW() - INTERVAL '1 month'
+		AND "createdAt" < '2026-11-29 03:58:06.217+00'
+	ORDER BY "createdAt" DESC;
+"""
+
 
 # add any other mappings here
 SENSOR_MAPPINGS = {
 	"Fridge_MoistureMeter": "moisture",
 	"Fridge_MoistureMeter 1 9aa10389-7abe-44f8-8358-f689561b4267": "moisture",
 	
-	"Moisture Meter - 1": "moisture",
-	"Moisture Meter - 2": "moisture",
-	
-	
 	"Fridge_Ammeter": "amps",
 	"Fridge_Ammeter 2 9aa10389-7abe-44f8-8358-f689561b4267": "amps",
 	"ACS712 - Dishwasher_Ammeter": "amps",
+	
+	"Fridge_Thermistor": "temperature",
+	"Fridge_Thermistor 3 9aa10389-7abe-44f8-8358-f689561b4267": "temperature",
+	
+	"Float Switch - Dishwasher_Water_Consumption": "water",
+
+
+
+	"Moisture Meter - 1": "moisture",
+	"Moisture Meter - 2": "moisture",
 	
 	"Ammeter - 1": "amps",
 	"Ammeter - 1 1 c0431128-f037-45e5-9c7f-dcbe287463d3": "amps",
 	"Ammeter - 2": "amps",
 	
-	
-	"Fridge_Thermistor": "temperature",
-	"Fridge_Thermistor 3 9aa10389-7abe-44f8-8358-f689561b4267": "temperature"
-	
 	"Thermistor - 2": "temperature",
 	"Thermistor - 2 2 c0431128-f037-45e5-9c7f-dcbe287463d3": "temperature",
-	
-	
-	"Float Switch - Dishwasher_Water_Consumption": "water",
 	
 	"Water Consumption Sensor - 1": "water",
 }
@@ -62,17 +87,54 @@ class QueryService:
 
 
 	def test_connections(self):
-		print("\n***** Testing Database Connections *****")
+		print("\n***** QueryService: Database Connection Test *****")
 		try:
 			print("> Querying local...")
 			self.local_db.query("SELECT CURRENT_DATE;")
 			
-			#print("> Querying remote...")
-			#remote_db.query("SELECT CURRENT_DATE;")
+			print("> Querying remote...")
+			self.remote_db.query("SELECT CURRENT_DATE;")
 		except psycopg.errors.ConnectionTimeout as ctex:
 			print(f"Could not establish a connection. {ctex}\n\nThe program will now exit.")
 			exit(3)
 		print("> Database connections work.")
+
+
+	# this is for testing the actual queries and what they give. it's temporary .-.
+	def test_system(self):
+		print("\n***** QueryService: Queries Test *****")
+		try:
+			print("> Querying local...")
+			#result = self.local_db.query(QUERY_GET_MONTH_LOCAL)
+			print("> SUCCESS")
+			
+			print("Normalizing data...")
+			#aggregation = self.aggregate_normalized_queries(result)
+			print("> SUCCESS")
+			
+			print("dumping...")
+			#with open("DUMP_local-db.json", "wt") as file:
+				#file.write(json.dumps(aggregation, indent=4))
+			print("> SUCCESS")
+			
+			
+			# REMOTE
+			print("\n> Querying remote...")
+			result = self.remote_db.query(QUERY_GET_MONTH_REMOTE)
+			print("> SUCCESS")
+			
+			print("Normalizing data...")
+			aggregation = self.aggregate_normalized_queries(result)
+			print("> SUCCESS")
+			
+			print("dumping...")
+			with open("DUMP_remote-db.json", "wt") as file:
+				file.write(json.dumps(aggregation, indent=4))
+			print("> SUCCESS")
+		except psycopg.errors.ConnectionTimeout as ctex:
+			print(f"Could not establish a connection. {ctex}\n\nThe program will now exit.")
+			exit(4)
+		print("> This test passed without exceptions.")
 
 
 	def get_average_moisture(self):
@@ -128,11 +190,11 @@ class QueryService:
 			elif asset_uid in MEMBER_B_DEVICES:
 				member = "member_b"
 				device_name = MEMBER_B_DEVICES[asset_uid]
-			# TODO: remove this when done debugging
 			else:
-				print(f"Device '{asset_uid}' is not tracked. Is this intentional?")
+				# TODO: remove this when done debugging
+				#print(f"Device '{asset_uid}' is not tracked. Is this intentional?")
 				continue
 
-			normalized_item = get_normalized_json(le_json)
+			normalized_item = QueryService.get_normalized_json(le_json)
 			stats[member].setdefault(device_name, []).append(normalized_item)
 		return stats
