@@ -11,29 +11,47 @@ import queries
 # add any other mappings here
 SENSOR_MAPPINGS = {
 	"Fridge_MoistureMeter": "moisture",
-	"Fridge_MoistureMeter 1 UUID_1": "moisture",
+	"Fridge_MoistureMeter 1 9aa10389-7abe-44f8-8358-f689561b4267": "moisture",
+	
+	"Moisture Meter - 1": "moisture",
+	"Moisture Meter - 2": "moisture",
+	
 	
 	"Fridge_Ammeter": "amps",
-	"Fridge_Ammeter 2 UUID_1": "amps",
+	"Fridge_Ammeter 2 9aa10389-7abe-44f8-8358-f689561b4267": "amps",
+	"ACS712 - Dishwasher_Ammeter": "amps",
+	
+	"Ammeter - 1": "amps",
+	"Ammeter - 1 1 c0431128-f037-45e5-9c7f-dcbe287463d3": "amps",
+	"Ammeter - 2": "amps",
+	
 	
 	"Fridge_Thermistor": "temperature",
-	"Fridge_Thermistor 3 UUID_1": "temperature"
+	"Fridge_Thermistor 3 9aa10389-7abe-44f8-8358-f689561b4267": "temperature"
+	
+	"Thermistor - 2": "temperature",
+	"Thermistor - 2 2 c0431128-f037-45e5-9c7f-dcbe287463d3": "temperature",
+	
+	
+	"Float Switch - Dishwasher_Water_Consumption": "water",
+	
+	"Water Consumption Sensor - 1": "water",
 }
 
 
 # Device UUIDs owned by MemberA [Not sensitive, methinks?]
 MEMBER_A_DEVICES = {
-	"UUID1": "device-name-here",
-	"UUID2": "device-name-here",
-	"UUID3": "device-name-here"
+	"cta-ocd-gr9-hdt": "smart-fridge-1",
+	"83c68f72-f6ed-4384-ac0c-d0c7c0ca3ef2": "smart-fridge-2",
+	"a6a-1bz-6jj-dw3": "smart-dishwasher-1"
 }
 
 
 # Device UUIDs owned by MemberB [Not sensitive, methinks?]
 MEMBER_B_DEVICES = {
-	"UUID1": "device-name-here",
-	"UUID2": "device-name-here",
-	"UUID3": "device-name-here"
+	"c1o-lt9-8ds-g97": "smart-fridge-1",
+	"cdefe9d6-5ffb-49ba-b35f-95690cf6afaa": "smart-fridge-2",
+	"58g-om1-03l-g0l": "smart-dishwasher-1"
 }
 
 class QueryService:
