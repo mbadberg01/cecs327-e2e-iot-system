@@ -77,7 +77,7 @@ def main():
 						response = request_handler.process(msg)
 						
 						# BEGIN - DEBUG
-						print(f"DEBUG:: Remote message: '{response}'.")
+						print(f"DEBUG:: I will send: '{response}'.")
 						# END - DEBUG
 						
 						client_socket.sendall((json.dumps(response) + '\n').encode("utf-8"))

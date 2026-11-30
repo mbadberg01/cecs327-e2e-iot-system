@@ -191,7 +191,7 @@ class QueryService:
 
 	# this calls whatever it needs to get the data necessary
 	def get_timesplit_db_data(self):
-		all_time_db_data = asyncio.run(self.get_combined_data_async(),
+		month_db_data = asyncio.run(self.get_combined_data_async(),
 				loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector())) # we need this loopFactory bc Window moment
 
 		# gather up some timestamps for later...
@@ -200,9 +200,9 @@ class QueryService:
 		cutoff_hour = dt_now - timedelta(hours=1)
 
 		return {
-			"month": all_time_db_data,
-			"week": [row for row in all_time_db_data if row["createdAt"] >= cutoff_week],
-			"hour": [row for row in all_time_db_data if row["createdAt"] >= cutoff_hour]
+			"month": month_db_data,
+			"week": [row for row in month_db_data if row["createdAt"] >= cutoff_week],
+			"hour": [row for row in month_db_data if row["createdAt"] >= cutoff_hour]
 		}
 
 
@@ -232,18 +232,25 @@ class QueryService:
 
 
 	def get_average_moisture(self):
-		db_splits = self.get_timesplit_db_data()
-		
-		
-		#with open("DUMP_split-test.json", "wt") as file:
-		#	file.write(json.dumps(db_splits, indent=4, default=str))
-		
-		#print(db_splits)
-		#something = self.get_timesplit_normalzied_data(db_splits)
-		(month, week, hour) = self.get_timesplit_normalzied_data(db_splits) # these are already normalized
-		
-		#print(month)
-		print(self.calculate_average(month, "moisture"))
+		(month, week, hour) = self.get_timesplit_normalzied_data(self.get_timesplit_db_data()) # these are already normalized
+		(avgMonth, avgWeek, avgHour) = (
+			self.calculate_average(month, "moisture"),
+			self.calculate_average(week, "moisture"),
+			self.calculate_average(hour, "moisture")
+		)
+
+		# I thought these all would be subsets but actually I am trolling... oh well
+		tmp = {}
+		for member in avgMonth:
+			tmp[member] = {}
+
+			for device in avgMonth[member]:
+				tmp[member][device] = {}
+				tmp[member][device]["month"] = avgMonth[member][device]
+				tmp[member][device]["week"] = avgWeek[member].get(device)
+				tmp[member][device]["hour"] = avgHour[member].get(device)
+
+		return tmp
 
 
 	def get_average_water_consumption(self):
