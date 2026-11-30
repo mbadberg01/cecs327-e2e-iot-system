@@ -101,20 +101,20 @@ class QueryService:
 
 
 	# this is for testing the actual queries and what they give. it's temporary .-.
-	def test_system(self):
+	def test_query_dumps(self):
 		print("\n***** QueryService: Queries Test *****")
 		try:
 			print("> Querying local...")
-			#result = self.local_db.query(QUERY_GET_MONTH_LOCAL)
+			result = self.local_db.query(QUERY_GET_MONTH_LOCAL)
 			print("> SUCCESS")
 			
 			print("Normalizing data...")
-			#aggregation = self.aggregate_normalized_queries(result)
+			aggregation = self.aggregate_normalized_queries(result)
 			print("> SUCCESS")
 			
 			print("dumping...")
-			#with open("DUMP_local-db.json", "wt") as file:
-				#file.write(json.dumps(aggregation, indent=4))
+			with open("DUMP_local-db.json", "wt") as file:
+				file.write(json.dumps(aggregation, indent=4))
 			print("> SUCCESS")
 			
 			
@@ -179,7 +179,6 @@ class QueryService:
 
 			if isinstance(le_json, str):
 				le_json = json.loads(le_json)
-				print("DEBUG: had to fix the json bc it was just text .-.")
 
 			member = None
 			device_name = None
@@ -191,10 +190,12 @@ class QueryService:
 				member = "member_b"
 				device_name = MEMBER_B_DEVICES[asset_uid]
 			else:
-				# TODO: remove this when done debugging
-				#print(f"Device '{asset_uid}' is not tracked. Is this intentional?")
 				continue
 
 			normalized_item = QueryService.get_normalized_json(le_json)
-			stats[member].setdefault(device_name, []).append(normalized_item)
+			
+			device_stats = stats[member].setdefault(device_name, {})
+			
+			for sensor_name, sensor_reading in normalized_item.items():
+				device_stats.setdefault(sensor_name, []).append(sensor_reading)
 		return stats
