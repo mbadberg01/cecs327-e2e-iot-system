@@ -1,6 +1,8 @@
 # libraries
+import asyncio
 import json
 import psycopg
+import selectors
 
 # ours
 from DatabaseClient import DatabaseClient
@@ -24,7 +26,7 @@ SELECT payload, "createdAt"
 """
 
 
-# mine was called **exactly** `IoT_Data_virtual`
+# theirs was called **exactly** `IOT_Data_virtual`
 QUERY_GET_MONTH_REMOTE = """
 SELECT payload, "createdAt"
 	FROM public."IOT_Data_virtual"
@@ -100,7 +102,7 @@ class QueryService:
 		print("> Database connections work.")
 
 
-	# this is for testing the actual queries and what they give. it's temporary .-.
+	# [TEMPORARY DO NOT USE UNLESS YOU KNOW WHAT YOU ARE DOING]
 	def test_query_dumps(self):
 		print("\n***** QueryService: Queries Test *****")
 		try:
@@ -135,6 +137,39 @@ class QueryService:
 			print(f"Could not establish a connection. {ctex}\n\nThe program will now exit.")
 			exit(4)
 		print("> This test passed without exceptions.")
+
+
+	# [TEMPORARY DO NOT USE UNLESS YOU KNOW WHAT YOU ARE DOING]
+	def test_async_dumping(self):
+		print("\n***** QueryService: Queries Test *****")
+		try:
+			print("\n> Querying both...")
+			result = asyncio.run(self.get_combined_data_async(),
+				loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector()))
+			print("> SUCCESS")
+			
+			print("> Trying to aggregate...")
+			aggregation = self.aggregate_normalized_queries(result)
+			print("> SUCCESS")
+			
+			print("> Trying to dump...")
+			with open("DUMP_combined-data.json", "wt") as file:
+				file.write(json.dumps(aggregation, indent=4))
+			print("> SUCCESS")
+		except psycopg.errors.ConnectionTimeout as ctex:
+			print(f"Could not establish a connection. {ctex}\n\nThe program will now exit.")
+			exit(4)
+		print("> This test passed without exceptions.")
+
+
+	async def get_combined_data_async(self):
+		res_local, res_remote = await asyncio.gather(
+			self.local_db.query_async(QUERY_GET_MONTH_LOCAL),
+			self.remote_db.query_async(QUERY_GET_MONTH_REMOTE)
+		)
+
+		combined = res_local + res_remote
+		return combined
 
 
 	def get_average_moisture(self):
@@ -193,6 +228,8 @@ class QueryService:
 				continue
 
 			normalized_item = QueryService.get_normalized_json(le_json)
+			if not normalized_item:
+				continue
 			
 			device_stats = stats[member].setdefault(device_name, {})
 			

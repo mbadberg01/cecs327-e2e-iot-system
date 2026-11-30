@@ -1,4 +1,5 @@
 #libraries
+import asyncio
 import psycopg 
 from psycopg.rows import dict_row
 
@@ -12,3 +13,9 @@ class DatabaseClient:
 			with db_connection.cursor() as cursor:
 				cursor.execute(sql, params)
 				return cursor.fetchall()
+	
+	async def query_async(self, sql, params=None):
+		async with await psycopg.AsyncConnection.connect(self.database_url, row_factory=dict_row, connect_timeout=5) as db_connection:
+			async with db_connection.cursor() as cursor:
+				await cursor.execute(sql, params)
+				return await cursor.fetchall()
