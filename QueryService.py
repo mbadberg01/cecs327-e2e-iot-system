@@ -1,4 +1,5 @@
 # libraries
+from datetime import datetime, timedelta, timezone
 import asyncio
 import json
 import psycopg
@@ -18,7 +19,7 @@ Anything from the remote DB before this is not in **my** local DB
 
 
 # mine was called **exactly** `IoT_Data_virtual`
-QUERY_GET_MONTH_LOCAL = """
+QUERY_LOCAL_MONTH = """
 SELECT payload, "createdAt"
 	FROM public."IoT_Data_virtual"
 	WHERE "createdAt" >= NOW() - INTERVAL '1 month'
@@ -26,12 +27,27 @@ SELECT payload, "createdAt"
 """
 
 
+QUERY_LOCAL_ALL_TIME = """
+SELECT payload, "createdAt"
+	FROM public."IoT_Data_virtual"
+	ORDER BY "createdAt" DESC;
+"""
+
+
 # theirs was called **exactly** `IOT_Data_virtual`
-QUERY_GET_MONTH_REMOTE = """
+QUERY_REMOTE_MONTH = """
 SELECT payload, "createdAt"
 	FROM public."IOT_Data_virtual"
 	WHERE "createdAt" >= NOW() - INTERVAL '1 month'
 		AND "createdAt" < '2026-11-29 03:58:06.217+00'
+	ORDER BY "createdAt" DESC;
+"""
+
+
+QUERY_REMOTE_ALL_TIME = """
+SELECT payload, "createdAt"
+	FROM public."IOT_Data_virtual"
+	WHERE "createdAt" < '2026-11-29 03:58:06.217+00'
 	ORDER BY "createdAt" DESC;
 """
 
@@ -103,11 +119,11 @@ class QueryService:
 
 
 	# [TEMPORARY DO NOT USE UNLESS YOU KNOW WHAT YOU ARE DOING]
-	def test_query_dumps(self):
+	def test_normalization_then_dump(self):
 		print("\n***** QueryService: Queries Test *****")
 		try:
 			print("> Querying local...")
-			result = self.local_db.query(QUERY_GET_MONTH_LOCAL)
+			result = self.local_db.query(QUERY_LOCAL_MONTH)
 			print("> SUCCESS")
 			
 			print("Normalizing data...")
@@ -122,7 +138,7 @@ class QueryService:
 			
 			# REMOTE
 			print("\n> Querying remote...")
-			result = self.remote_db.query(QUERY_GET_MONTH_REMOTE)
+			result = self.remote_db.query(QUERY_REMOTE_MONTH)
 			print("> SUCCESS")
 			
 			print("Normalizing data...")
@@ -140,7 +156,7 @@ class QueryService:
 
 
 	# [TEMPORARY DO NOT USE UNLESS YOU KNOW WHAT YOU ARE DOING]
-	def test_async_dumping(self):
+	def test_async_then_dump(self):
 		print("\n***** QueryService: Queries Test *****")
 		try:
 			print("\n> Querying both...")
@@ -162,18 +178,72 @@ class QueryService:
 		print("> This test passed without exceptions.")
 
 
+	# queries the remote databases asynchronously and returned the combined data [SLOW/ MEMORY INEFFICENT BUT IS WHAT IT IS]
 	async def get_combined_data_async(self):
 		res_local, res_remote = await asyncio.gather(
-			self.local_db.query_async(QUERY_GET_MONTH_LOCAL),
-			self.remote_db.query_async(QUERY_GET_MONTH_REMOTE)
+			self.local_db.query_async(QUERY_LOCAL_MONTH),
+			self.remote_db.query_async(QUERY_REMOTE_MONTH)
 		)
 
 		combined = res_local + res_remote
 		return combined
 
 
+	# this calls whatever it needs to get the data necessary
+	def get_timesplit_db_data(self):
+		all_time_db_data = asyncio.run(self.get_combined_data_async(),
+				loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector())) # we need this loopFactory bc Window moment
+
+		# gather up some timestamps for later...
+		dt_now = datetime.now(timezone.utc)
+		cutoff_week = dt_now - timedelta(days=7)
+		cutoff_hour = dt_now - timedelta(hours=1)
+
+		return {
+			"month": all_time_db_data,
+			"week": [row for row in all_time_db_data if row["createdAt"] >= cutoff_week],
+			"hour": [row for row in all_time_db_data if row["createdAt"] >= cutoff_hour]
+		}
+
+
+	# this will load the timesplits and return the normalized month, week, and the hour containers
+	def get_timesplit_normalzied_data(self, db_splits):
+		return (
+			self.aggregate_normalized_queries(db_splits["month"]),
+			self.aggregate_normalized_queries(db_splits["week"]),
+			self.aggregate_normalized_queries(db_splits["hour"])
+		)
+
+
+	def calculate_average(self, data, sensor):
+		result = {}
+
+		for member, devices in data.items():
+			result[member] = {}
+
+			for device, readings in devices.items():
+				values = readings.get(sensor)
+
+				if not values:
+					continue
+				result[member][device] = sum(values) / len(values)
+
+		return result
+
+
 	def get_average_moisture(self):
-		print("unimplemented")
+		db_splits = self.get_timesplit_db_data()
+		
+		
+		#with open("DUMP_split-test.json", "wt") as file:
+		#	file.write(json.dumps(db_splits, indent=4, default=str))
+		
+		#print(db_splits)
+		#something = self.get_timesplit_normalzied_data(db_splits)
+		(month, week, hour) = self.get_timesplit_normalzied_data(db_splits) # these are already normalized
+		
+		#print(month)
+		print(self.calculate_average(month, "moisture"))
 
 
 	def get_average_water_consumption(self):
