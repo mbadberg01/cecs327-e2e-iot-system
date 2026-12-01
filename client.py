@@ -35,8 +35,7 @@ def helper_display_average(payload, title):
 				if value is None:
 					print(f" › {key}: No data")
 				else:
-					print(f" › {key}: {value}")
-			print()
+					print(f" › {key}: {value} ({unit})")
 
 
 def display_moisture_averages(payload):
@@ -79,7 +78,7 @@ def main():
 			tcp_socket.settimeout(TIME_OUT_SECONDS)
 			tcp_socket.connect(ip_n_port)
 			while True:
-				msg = input("Enter a query to the server\n› 1) Average moisture inside our fridges [month, week, hour]\n› 2) Average water consumption [month, week, hour]\n› 3) Electricity usage in past 24 hours.\n> ").strip()
+				msg = input("\nEnter a query to the server\n › 1: Average moisture inside our fridges [month, week, hour]\n › 2: Average water consumption [month, week, hour]\n › 3: Electricity usage in past 24 hours.\n> ").strip()
 				if not msg in VALID_QUERIES:
 					print(">>> Invalid query. Please try again!\n")
 					continue
