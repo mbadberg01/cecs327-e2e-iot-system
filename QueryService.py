@@ -135,66 +135,6 @@ class QueryService:
 		print("> Database connections work.")
 
 
-	# [TEMPORARY DO NOT USE UNLESS YOU KNOW WHAT YOU ARE DOING]
-	def test_normalization_then_dump(self):
-		print("\n***** QueryService: Queries Test *****")
-		try:
-			print("> Querying local...")
-			result = self.local_db.query(QUERY_LOCAL_MONTH)
-			print("> SUCCESS")
-			
-			print("Normalizing data...")
-			aggregation = self.aggregate_normalized_queries(result)
-			print("> SUCCESS")
-			
-			print("dumping...")
-			with open("DUMP_local-db.json", "wt") as file:
-				file.write(json.dumps(aggregation, indent=4))
-			print("> SUCCESS")
-			
-			
-			# REMOTE
-			print("\n> Querying remote...")
-			result = self.remote_db.query(QUERY_REMOTE_MONTH)
-			print("> SUCCESS")
-			
-			print("Normalizing data...")
-			aggregation = self.aggregate_normalized_queries(result)
-			print("> SUCCESS")
-			
-			print("dumping...")
-			with open("DUMP_remote-db.json", "wt") as file:
-				file.write(json.dumps(aggregation, indent=4))
-			print("> SUCCESS")
-		except psycopg.errors.ConnectionTimeout as ctex:
-			print(f"Could not establish a connection. {ctex}\n\nThe program will now exit.")
-			exit(4)
-		print("> This test passed without exceptions.")
-
-
-	# [TEMPORARY DO NOT USE UNLESS YOU KNOW WHAT YOU ARE DOING]
-	def test_async_then_dump(self):
-		print("\n***** QueryService: Queries Test *****")
-		try:
-			print("\n> Querying both...")
-			result = asyncio.run(self.get_combined_data_async(QUERY_LOCAL_MONTH, QUERY_REMOTE_MONTH),
-				loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector()))
-			print("> SUCCESS")
-			
-			print("> Trying to aggregate...")
-			aggregation = self.aggregate_normalized_queries(result)
-			print("> SUCCESS")
-			
-			print("> Trying to dump...")
-			with open("DUMP_combined-data.json", "wt") as file:
-				file.write(json.dumps(aggregation, indent=4))
-			print("> SUCCESS")
-		except psycopg.errors.ConnectionTimeout as ctex:
-			print(f"Could not establish a connection. {ctex}\n\nThe program will now exit.")
-			exit(4)
-		print("> This test passed without exceptions.")
-
-
 	# queries the remote databases asynchronously and returned the combined data [SLOW/ MEMORY INEFFICENT BUT IS WHAT IT IS]
 	async def get_combined_data_async(self, query_local, query_remote):
 		res_local, res_remote = await asyncio.gather(
