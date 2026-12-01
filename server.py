@@ -1,0 +1,97 @@
+# libraries
+import json
+import os
+import socket
+
+# ours
+import ip_utils
+from DatabaseClient import DatabaseClient
+from QueryService import QueryService
+from RequestHandler import RequestHandler
+
+
+DB_CONFIG_NAME = "db-config.json"
+
+
+def try_generate_config():
+	try:
+		with open(DB_CONFIG_NAME, "xt") as file:
+			file.write(json.dumps( { "local_url": "", "remote_url": "", "cutoff_timestamp": 0}, indent=4))
+	except:
+		print("Could not make config.\nThe program will now exit.")
+		exit(1)
+
+
+def get_config():
+	try:
+		with open(DB_CONFIG_NAME, "rt") as file:
+			tmp = json.load(file);
+			
+			if not tmp:
+				print("Error when loading config. It was None.")
+				exit(2)
+			return tmp
+	except FileNotFoundError:
+		print("No database configuration - GENERATING...")
+		try_generate_config()
+		print("Success. The program will now exit.")
+		exit(2)
+
+
+def main():
+	print("***** Initializing Server *****")
+	
+	# build DB
+	print("> Loading config...")
+	config = get_config()
+	query_service = QueryService(config)
+	request_handler = RequestHandler(query_service)
+	
+	# test connections...
+	query_service.test_connections()
+	print("\n***** Server has been initialized! *****\n")
+	
+	# Main Server Loop .-.
+	try:
+		server_port = ip_utils.get_port_loop()
+		with socket.socket(ip_utils.socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
+			tcp_socket.bind(("0.0.0.0", server_port))
+			tcp_socket.listen(5)
+			print(f"> Server bound to port {server_port}.")
+			while True:
+				client_socket, client_addr = tcp_socket.accept()
+				
+				with client_socket:
+					while True:
+						incoming_data = client_socket.recv(ip_utils.MAX_PACKET_SIZE)
+						
+						if not incoming_data:
+							break
+						
+						msg = incoming_data.decode("utf-8")
+						
+						# BEGIN - DEBUG
+						print(f"DEBUG:: Remote message: '{msg}'.")
+						# END - DEBUG
+						
+						response = request_handler.process(msg)
+						
+						# BEGIN - DEBUG
+						print(f"DEBUG:: I will send: '{response}'.")
+						# END - DEBUG
+						
+						client_socket.sendall((json.dumps(response) + '\n').encode("utf-8"))
+						# ==================================================
+	except KeyboardInterrupt:
+		print("\nServer - KeyboardInterrupt: Stopping server.")
+	except Exception as ex:
+		print(f"\nServer - Unhandled: {ex}")
+	finally:
+		print("\nServer: Finished.")
+
+	# Our story ends here.
+	input("Press 'Enter' to exit.")
+
+
+if __name__ == "__main__":
+	main()

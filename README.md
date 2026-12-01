@@ -11,8 +11,8 @@ __Cloning the Repository__
 ```bash
 cd /some/folder/you/want/to/install/to
 
-git clone https://github.com/mbadberg01/cecs327-assign8.git
-cd cecs327-assign8
+git clone https://github.com/mbadberg01/cecs327-e2e-iot-system.git
+cd cecs327-e2e-iot-system
 ```
 
 __(Optional) Using `uv` to sync the environment__
@@ -22,15 +22,38 @@ uv sync
 This will automatically setup the project's virtual environment, install the required Python version (if necessary), and install additional dependencies.
 
 # How to run
-__Using `uv`__ (Recommended)
+## From a `uv` Environment __(Recommended)__
+
+__Running the Client__
 ```shell
-uv run python main.py
+uv run python client.py
 ```
-__Manual__
-> Requires Python 3.12.6 to be installed and accessible from your terminal.
+
+__Running the Server__
 ```shell
-python main.py
+uv run python server.py
+```
+
+## From a Manual Python Environment 
+> **Note**: `Python 3.12.6` *must* be installed **and accessible** from your terminal.
+
+__Running the Client__
+```shell
+python client.py
+```
+
+__Running the Server__
+```shell
+python server.py
 ```
 
 # Required Modules
-At this time, the project only utilizes modules from Python's standard library. No additional packages need to be installed.
+- psycopg
+
+# AI Disclosure
+AI tools were used in the development of this project.
+
+This was to assist with iteration, identifying errors, and workshop the API format/ approach we ultimately used.
+
+The overall project structure and implementation remains our own. However, AI-assitance in suggestions and feedback most certainly influenced development decisions.
+As such, those contributions should be acknowledged, wethinks. (methinks?)
