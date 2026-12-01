@@ -27,6 +27,14 @@ SELECT payload, "createdAt"
 """
 
 
+QUERY_LOCAL_24HR = """
+SELECT payload, "createdAt"
+	FROM public."IoT_Data_virtual"
+	WHERE "createdAt" >= NOW() - INTERVAL '24 hours'
+	ORDER BY "createdAt" DESC;
+"""
+
+
 QUERY_LOCAL_ALL_TIME = """
 SELECT payload, "createdAt"
 	FROM public."IoT_Data_virtual"
@@ -39,6 +47,15 @@ QUERY_REMOTE_MONTH = """
 SELECT payload, "createdAt"
 	FROM public."IOT_Data_virtual"
 	WHERE "createdAt" >= NOW() - INTERVAL '1 month'
+		AND "createdAt" < '2026-11-29 03:58:06.217+00'
+	ORDER BY "createdAt" DESC;
+"""
+
+
+QUERY_REMOTE_24HR = """
+SELECT payload, "createdAt"
+	FROM public."IOT_Data_virtual"
+	WHERE "createdAt" >= NOW() - INTERVAL '24 hours'
 		AND "createdAt" < '2026-11-29 03:58:06.217+00'
 	ORDER BY "createdAt" DESC;
 """
@@ -160,7 +177,7 @@ class QueryService:
 		print("\n***** QueryService: Queries Test *****")
 		try:
 			print("\n> Querying both...")
-			result = asyncio.run(self.get_combined_data_async(),
+			result = asyncio.run(self.get_combined_data_async(QUERY_LOCAL_MONTH, QUERY_REMOTE_MONTH),
 				loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector()))
 			print("> SUCCESS")
 			
@@ -179,10 +196,10 @@ class QueryService:
 
 
 	# queries the remote databases asynchronously and returned the combined data [SLOW/ MEMORY INEFFICENT BUT IS WHAT IT IS]
-	async def get_combined_data_async(self):
+	async def get_combined_data_async(self, query_local, query_remote):
 		res_local, res_remote = await asyncio.gather(
-			self.local_db.query_async(QUERY_LOCAL_MONTH),
-			self.remote_db.query_async(QUERY_REMOTE_MONTH)
+			self.local_db.query_async(query_local),
+			self.remote_db.query_async(query_remote)
 		)
 
 		combined = res_local + res_remote
@@ -191,7 +208,7 @@ class QueryService:
 
 	# this calls whatever it needs to get the data necessary
 	def get_timesplit_db_data(self):
-		month_db_data = asyncio.run(self.get_combined_data_async(),
+		month_db_data = asyncio.run(self.get_combined_data_async(QUERY_LOCAL_MONTH, QUERY_REMOTE_MONTH),
 				loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector())) # we need this loopFactory bc Window moment
 
 		# gather up some timestamps for later...
@@ -250,15 +267,76 @@ class QueryService:
 				tmp[member][device]["week"] = avgWeek[member].get(device)
 				tmp[member][device]["hour"] = avgHour[member].get(device)
 
+		tmp["unit"] = "%RH"
+		tmp["timestamp"] = datetime.now(timezone.utc).isoformat()
 		return tmp
 
 
 	def get_average_water_consumption(self):
-		print("unimplemented")
+		(month, week, hour) = self.get_timesplit_normalzied_data(self.get_timesplit_db_data()) # these are already normalized
+		(avgMonth, avgWeek, avgHour) = (
+			self.calculate_average(month, "water"),
+			self.calculate_average(week, "water"),
+			self.calculate_average(hour, "water")
+		)
+
+		# I thought these all would be subsets but actually I am trolling... oh well
+		tmp = {}
+		for member in avgMonth:
+			tmp[member] = {}
+
+			for device in avgMonth[member]:
+				tmp[member][device] = {}
+				tmp[member][device]["month"] = avgMonth[member][device]
+				tmp[member][device]["week"] = avgWeek[member].get(device)
+				tmp[member][device]["hour"] = avgHour[member].get(device)
+
+		tmp["unit"] = "gal"
+		tmp["timestamp"] = datetime.now(timezone.utc).isoformat()
+		return tmp
+
+
+	# iterates through the devices owned by each member. averages readings over a 24hr period. assumtpions documented below.
+	def calculate_total_electricity(self, data):
+		totals = {}
+
+		for member, devices in data.items():
+			total_kwh = 0.0
+
+			for iot_device, iot_sensors in devices.items():
+				amps = iot_sensors.get("amps")
+
+				if not amps:
+					continue
+
+				avg_amps = sum(amps) / len(amps)
+
+				# watts (W) = [voltage (V) * amps (A)]  |  kWh = [(watts * hours) / 1000]
+				# *** assuming V=120 && averaging amps is fine for the period ***
+				total_kwh += (120 * avg_amps * 24) / 1000
+			totals[member] = total_kwh
+		return totals
 
 
 	def get_difference_electricity(self):
-		print("unimplemented")
+		raw_db_24hr = asyncio.run(self.get_combined_data_async(QUERY_LOCAL_24HR, QUERY_REMOTE_24HR),
+				loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector())) # we need this loopFactory bc Window moment
+
+		totals = self.calculate_total_electricity(self.aggregate_normalized_queries(raw_db_24hr))
+
+		if totals["member_a"] == totals["member_b"]:
+			biggest_consumer_name = "tie"
+		else:
+			biggest_consumer_name = max(totals.keys(), key=totals.get)
+
+		return {
+			"member_a": totals["member_a"],
+			"member_b": totals["member_b"],
+			"higher": biggest_consumer_name,
+			"diff": abs(totals["member_a"] - totals["member_b"]),
+			"unit": "kWh",
+			"timestamp": datetime.now(timezone.utc).isoformat()
+		}
 
 
 	@staticmethod
@@ -307,9 +385,9 @@ class QueryService:
 			normalized_item = QueryService.get_normalized_json(le_json)
 			if not normalized_item:
 				continue
-			
+
 			device_stats = stats[member].setdefault(device_name, {})
-			
+
 			for sensor_name, sensor_reading in normalized_item.items():
 				device_stats.setdefault(sensor_name, []).append(sensor_reading)
 		return stats

@@ -1,5 +1,8 @@
 # libraries
+import json
 import socket
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 # ours
 import ip_utils
@@ -9,29 +12,61 @@ import queries
 TIME_OUT_SECONDS = 5
 
 
-def averageMoisture(client_socket):
-	print("To be implemented!")
+def to_pacific(dt):
+	if isinstance(dt, str):
+		dt = datetime.fromisoformat(dt)
+	return dt.astimezone(ZoneInfo("America/Los_Angeles")).isoformat()
 
 
-def averageWaterConsumption(client_socket):
-	print("To be implemented!")
+def helper_display_average(payload, title):
+	print("\n\nAverage Moisture Readings:")
+	print(f"> Prepared: {to_pacific(payload['timestamp'])}")
+
+	unit = payload["unit"]
+	for member in payload:
+		if member in ("unit", "timestamp"):
+			continue
+	
+		print(f"\n--= {member} =--")
+		for device, readings in sorted(payload[member].items()): # this just keeps the keys in order .-.
+			print(f"* {device}:")
+
+			for key, value in readings.items():
+				if value is None:
+					print(f" › {key}: No data")
+				else:
+					print(f" › {key}: {value}")
+			print()
 
 
-def diffElectricConsumption(client_socket):
-	print("To be implemented!")
+def display_moisture_averages(payload):
+	helper_display_average(payload, "Average Moisture")
 
 
-MEOW_MAPPINGS = {
-	"1": "average_moisture",
-	"2": "average_water_consumption",
-	"3": "diff_electric_consumption",
-}
+def display_water_consumption(payload):
+	helper_display_average(payload, "Average Water Consumption")
+
+
+def display_electricity_differences(payload):
+	print("\n\nElectricity Comparison:")
+	print(f"> Prepared: {to_pacific(payload['timestamp'])}")
+	print(f" › Member A: {payload['member_a']:.3f} {payload['unit']}")
+	print(f" › Member B: {payload['member_b']:.3f} {payload['unit']}")
+	print(f" › Highest Consumer: {payload['higher']}")
+	print(f" › Difference in Use: {payload['diff']:.3f} {payload['unit']}")
 
 
 VALID_QUERIES = {
 	"1": queries.avgMoisture,
 	"2": queries.avgWawaConsump,
 	"3": queries.diffElecUse,
+}
+
+
+QUERY_RESPONSE_HANDLES = {
+	queries.avgMoisture: display_moisture_averages,
+	queries.avgWawaConsump: display_water_consumption,
+	queries.diffElecUse: display_electricity_differences
 }
 
 
@@ -49,9 +84,20 @@ def main():
 					print(">>> Invalid query. Please try again!\n")
 					continue
 				tcp_socket.sendall(VALID_QUERIES[msg].encode("utf-8"))
+
 				response_data = tcp_socket.recv(ip_utils.MAX_PACKET_SIZE)
-				msg = response_data.decode("utf-8")
-				print(f'Client: received remote response \"{msg.strip()}\".\n') # this is tempoary. we will handle properly later
+
+				payload = json.loads(response_data.decode("utf-8").strip())
+				if payload["status"] != 200:
+					print(payload["error"])
+					continue
+				if not payload["data"]:
+					print("No payload received.") # should only see whilst working
+					continue
+
+				QUERY_RESPONSE_HANDLES[VALID_QUERIES[msg]](payload["data"])
+				#msg = response_data.decode("utf-8")
+				#print(f'Client: received remote response \"{msg.strip()}\".\n') # this is tempoary. we will handle properly later
 	except KeyboardInterrupt:
 		print("\nClient - KeyboardInterrupt: Stopping client.")
 	except socket.timeout:
