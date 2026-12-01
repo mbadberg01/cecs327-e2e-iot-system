@@ -11,8 +11,8 @@ __Cloning the Repository__
 ```bash
 cd /some/folder/you/want/to/install/to
 
-git clone https://github.com/mbadberg01/cecs327-assign8.git
-cd cecs327-assign8
+git clone https://github.com/mbadberg01/cecs327-e2e-iot-system.git
+cd cecs327-e2e-iot-system
 ```
 
 __(Optional) Using `uv` to sync the environment__
@@ -49,3 +49,11 @@ python server.py
 
 # Required Modules
 - psycopg
+
+# AI Disclosure
+AI tools were used in the development of this project.
+
+This was to assist with iteration, identifying errors, and workshop the API format/ approach we ultimately used.
+
+The overall project structure and implementation remains our own. However, AI-assitance in suggestions and feedback most certainly influenced development decisions.
+As such, those contributions should be acknowledged, wethinks. (methinks?)
