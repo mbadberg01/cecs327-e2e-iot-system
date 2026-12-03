@@ -26,12 +26,12 @@ This will automatically setup the project's virtual environment, install the req
 
 __Running the Client__
 ```shell
-uv run python client.py
+uv run python src/client.py
 ```
 
 __Running the Server__
 ```shell
-uv run python server.py
+uv run python src/server.py
 ```
 
 ## From a Manual Python Environment 
@@ -39,12 +39,12 @@ uv run python server.py
 
 __Running the Client__
 ```shell
-python client.py
+python src/client.py
 ```
 
 __Running the Server__
 ```shell
-python server.py
+python src/server.py
 ```
 
 # Required Modules

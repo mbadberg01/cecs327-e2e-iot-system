@@ -1,31 +1,32 @@
 # libraries
 import json
-import os
 import socket
 
 # ours
-import ip_utils
-from DatabaseClient import DatabaseClient
-from QueryService import QueryService
-from RequestHandler import RequestHandler
+from query_service import QueryService
+from request_handler import RequestHandler
+import network_utils
+import protocol
 
 
 DB_CONFIG_NAME = "db-config.json"
 
 
+# tries to create server's database configuration file.
 def try_generate_config():
 	try:
 		with open(DB_CONFIG_NAME, "xt") as file:
-			file.write(json.dumps( { "local_url": "", "remote_url": "", "cutoff_timestamp": 0}, indent=4))
-	except:
+			file.write(json.dumps( { "local_url": "", "remote_url": ""}, indent=4))
+	except PermissionError:
 		print("Could not make config.\nThe program will now exit.")
 		exit(1)
 
 
+# attempts to
 def get_config():
 	try:
 		with open(DB_CONFIG_NAME, "rt") as file:
-			tmp = json.load(file);
+			tmp = json.load(file)
 			
 			if not tmp:
 				print("Error when loading config. It was None.")
@@ -39,7 +40,7 @@ def get_config():
 
 
 def main():
-	print("***** Initializing Server *****")
+	print("***** Server Initializing *****")
 	
 	# build DB
 	print("> Loading config...")
@@ -47,50 +48,43 @@ def main():
 	query_service = QueryService(config)
 	request_handler = RequestHandler(query_service)
 	
-	# test connections...
+	# performs a simple SQL query on the linked databases. if no errors are thrown, then we are linked OK.
 	query_service.test_connections()
+
+	# nothing else to set up
 	print("\n***** Server has been initialized! *****\n")
 	
-	# Main Server Loop .-.
 	try:
-		server_port = ip_utils.get_port_loop()
-		with socket.socket(ip_utils.socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
+		server_port = network_utils.get_port_loop()
+
+		with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
 			tcp_socket.bind(("0.0.0.0", server_port))
 			tcp_socket.listen(5)
 			print(f"> Server bound to port {server_port}.")
+
 			while True:
 				client_socket, client_addr = tcp_socket.accept()
-				
+
 				with client_socket:
 					while True:
-						incoming_data = client_socket.recv(ip_utils.MAX_PACKET_SIZE)
+						incoming_data = client_socket.recv(protocol.RECV_MAX_SIZE)
 						
 						if not incoming_data:
 							break
 						
 						msg = incoming_data.decode("utf-8")
-						
-						# BEGIN - DEBUG
-						print(f"DEBUG:: Remote message: '{msg}'.")
-						# END - DEBUG
+						#print(f"DEBUG:: Remote message: '{msg}'.")
 						
 						response = request_handler.process(msg)
-						
-						# BEGIN - DEBUG
-						print(f"DEBUG:: I will send: '{response}'.")
-						# END - DEBUG
+						#print(f"DEBUG:: I will send: '{response}'.")
 						
 						client_socket.sendall((json.dumps(response) + '\n').encode("utf-8"))
-						# ==================================================
 	except KeyboardInterrupt:
 		print("\nServer - KeyboardInterrupt: Stopping server.")
 	except Exception as ex:
 		print(f"\nServer - Unhandled: {ex}")
 	finally:
 		print("\nServer: Finished.")
-
-	# Our story ends here.
-	input("Press 'Enter' to exit.")
 
 
 if __name__ == "__main__":

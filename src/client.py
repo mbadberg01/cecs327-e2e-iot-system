@@ -1,23 +1,26 @@
 # libraries
 import json
 import socket
-from datetime import datetime, timezone
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 # ours
-import ip_utils
-import queries
+import network_utils
+import protocol
 
 
-TIME_OUT_SECONDS = 5
+# time (in seconds) to wait before timing out
+TIME_OUT_SECONDS = 12
 
 
+# converts a datetime to Pacifist Standard Time
 def to_pacific(dt):
 	if isinstance(dt, str):
 		dt = datetime.fromisoformat(dt)
 	return dt.astimezone(ZoneInfo("America/Los_Angeles")).isoformat()
 
 
+# helper to display the information for [average <sensor-name> packets] as they're pretty much the same.
 def helper_display_average(payload, title):
 	print("\n\nAverage Moisture Readings:")
 	print(f"> Prepared: {to_pacific(payload['timestamp'])}")
@@ -35,17 +38,20 @@ def helper_display_average(payload, title):
 				if value is None:
 					print(f" › {key}: No data")
 				else:
-					print(f" › {key}: {value} ({unit})")
+					print(f" › {key}: {value:.3f} ({unit})")
 
 
+# takes fridge-moisture-payload data and displays it.
 def display_moisture_averages(payload):
 	helper_display_average(payload, "Average Moisture")
 
 
+# takes water-consumption-payload data and displays it.
 def display_water_consumption(payload):
 	helper_display_average(payload, "Average Water Consumption")
 
 
+# takes house-electricity-difference-payload and displays it to the user.
 def display_electricity_differences(payload):
 	print("\n\nElectricity Comparison:")
 	print(f"> Prepared: {to_pacific(payload['timestamp'])}")
@@ -55,36 +61,37 @@ def display_electricity_differences(payload):
 	print(f" › Difference in Use: {payload['diff']:.3f} {payload['unit']}")
 
 
-VALID_QUERIES = {
-	"1": queries.avgMoisture,
-	"2": queries.avgWawaConsump,
-	"3": queries.diffElecUse,
+# map for valid menu option queries... kinda weird use to then go into the CLIENT_QUERY_HANDLES but eh
+MENU_QUERY_OPTIONS = {
+	"1": protocol.QUERY_AVERAGE_MOISTURE,
+	"2": protocol.QUERY_AVERAGE_WATER,
+	"3": protocol.QUERY_DIFF_ELECTRIC_CONSUMPTION,
 }
 
 
-QUERY_RESPONSE_HANDLES = {
-	queries.avgMoisture: display_moisture_averages,
-	queries.avgWawaConsump: display_water_consumption,
-	queries.diffElecUse: display_electricity_differences
+# map for a protocol.QUERY_X to a local helper function.
+CLIENT_QUERY_HANDLES = {
+	protocol.QUERY_AVERAGE_MOISTURE: display_moisture_averages,
+	protocol.QUERY_AVERAGE_WATER: display_water_consumption,
+	protocol.QUERY_DIFF_ELECTRIC_CONSUMPTION: display_electricity_differences
 }
 
 
-# right about now I wish I was using an actual programming language...
 def main():
-	print("-- Initializing Client --")
+	print("***** Client Initializing *****")
 	try:
-		ip_n_port = ip_utils.get_remote_host_loop()
+		ip_n_port = network_utils.get_remote_host_loop()
 		with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
 			tcp_socket.settimeout(TIME_OUT_SECONDS)
 			tcp_socket.connect(ip_n_port)
 			while True:
 				msg = input("\nEnter a query to the server\n › 1: Average moisture inside our fridges [month, week, hour]\n › 2: Average water consumption [month, week, hour]\n › 3: Electricity usage in past 24 hours.\n> ").strip()
-				if not msg in VALID_QUERIES:
+				if not msg in MENU_QUERY_OPTIONS:
 					print(">>> Invalid query. Please try again!\n")
 					continue
-				tcp_socket.sendall(VALID_QUERIES[msg].encode("utf-8"))
+				tcp_socket.sendall(MENU_QUERY_OPTIONS[msg].encode("utf-8"))
 
-				response_data = tcp_socket.recv(ip_utils.MAX_PACKET_SIZE)
+				response_data = tcp_socket.recv(protocol.RECV_MAX_SIZE)
 
 				payload = json.loads(response_data.decode("utf-8").strip())
 				if payload["status"] != 200:
@@ -94,9 +101,7 @@ def main():
 					print("No payload received.") # should only see whilst working
 					continue
 
-				QUERY_RESPONSE_HANDLES[VALID_QUERIES[msg]](payload["data"])
-				#msg = response_data.decode("utf-8")
-				#print(f'Client: received remote response \"{msg.strip()}\".\n') # this is tempoary. we will handle properly later
+				CLIENT_QUERY_HANDLES[MENU_QUERY_OPTIONS[msg]](payload["data"])
 	except KeyboardInterrupt:
 		print("\nClient - KeyboardInterrupt: Stopping client.")
 	except socket.timeout:
@@ -105,9 +110,6 @@ def main():
 		print(f"\nClient - Unhandled: {ex}")
 	finally:
 		print("\nClient: Finished.")
-	
-	# done. main will finish.
-	input("Press 'Enter' to exit.")
 
 
 if __name__ == "__main__":

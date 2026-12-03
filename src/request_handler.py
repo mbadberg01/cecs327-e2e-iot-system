@@ -1,9 +1,5 @@
-# libraries
-import json
-
 # ours
-import queries
-from QueryService import QueryService
+import protocol
 
 
 class RequestHandler:
@@ -11,11 +7,13 @@ class RequestHandler:
 		self.query_service = query_service
 		
 		self.query_mappings = {
-			queries.avgMoisture: query_service.get_average_moisture,
-			queries.avgWawaConsump: query_service.get_average_water_consumption,
-			queries.diffElecUse: query_service.get_difference_electricity
+			protocol.QUERY_AVERAGE_MOISTURE: query_service.get_average_moisture,
+			protocol.QUERY_AVERAGE_WATER: query_service.get_average_water_consumption,
+			protocol.QUERY_DIFF_ELECTRIC_CONSUMPTION: query_service.get_difference_electricity
 		}
-	
+
+
+	# processes the request. if its being watched, it'll be handled by this instance's query_service.
 	def process(self, request):
 		handler  = self.query_mappings.get(request)
 		

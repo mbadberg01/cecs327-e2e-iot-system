@@ -1,12 +1,8 @@
 # libraries
-import socket
 import ipaddress
 
 
-MAX_PACKET_SIZE = 1024 # need to implement actual packet reading if going beyond buffer size...
-
-
-# attempts to parse a string as a valid IP address. Unsure whether this works automatically for IPv6.
+# attempts to parse a string as a valid IP address.
 def try_parse_ip(ip_str):
 	try:
 		return str(ipaddress.ip_address(ip_str.strip()))

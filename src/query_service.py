@@ -6,121 +6,20 @@ import psycopg
 import selectors
 
 # ours
-from DatabaseClient import DatabaseClient
-import ip_utils
-import queries
-
-""" WHEN DID THE MERGE HAPPEN?
-In my database: `2026-11-29 03:58:06.217+00` is the createdAt timestamp.
-That is where the first item occurred. It has a `payload` with the following 'timestamp': 1795924686
-
-Anything from the remote DB before this is not in **my** local DB
-"""
+from database_client import DatabaseClient
+import sql_queries as sql
+import device_metadata
 
 
-# mine was called **exactly** `IoT_Data_virtual`
-QUERY_LOCAL_MONTH = """
-SELECT payload, "createdAt"
-	FROM public."IoT_Data_virtual"
-	WHERE "createdAt" >= NOW() - INTERVAL '1 month'
-	ORDER BY "createdAt" DESC;
-"""
-
-
-QUERY_LOCAL_24HR = """
-SELECT payload, "createdAt"
-	FROM public."IoT_Data_virtual"
-	WHERE "createdAt" >= NOW() - INTERVAL '24 hours'
-	ORDER BY "createdAt" DESC;
-"""
-
-
-QUERY_LOCAL_ALL_TIME = """
-SELECT payload, "createdAt"
-	FROM public."IoT_Data_virtual"
-	ORDER BY "createdAt" DESC;
-"""
-
-
-# theirs was called **exactly** `IOT_Data_virtual`
-QUERY_REMOTE_MONTH = """
-SELECT payload, "createdAt"
-	FROM public."IOT_Data_virtual"
-	WHERE "createdAt" >= NOW() - INTERVAL '1 month'
-		AND "createdAt" < '2026-11-29 03:58:06.217+00'
-	ORDER BY "createdAt" DESC;
-"""
-
-
-QUERY_REMOTE_24HR = """
-SELECT payload, "createdAt"
-	FROM public."IOT_Data_virtual"
-	WHERE "createdAt" >= NOW() - INTERVAL '24 hours'
-		AND "createdAt" < '2026-11-29 03:58:06.217+00'
-	ORDER BY "createdAt" DESC;
-"""
-
-
-QUERY_REMOTE_ALL_TIME = """
-SELECT payload, "createdAt"
-	FROM public."IOT_Data_virtual"
-	WHERE "createdAt" < '2026-11-29 03:58:06.217+00'
-	ORDER BY "createdAt" DESC;
-"""
-
-
-# add any other mappings here
-SENSOR_MAPPINGS = {
-	"Fridge_MoistureMeter": "moisture",
-	"Fridge_MoistureMeter 1 9aa10389-7abe-44f8-8358-f689561b4267": "moisture",
-	
-	"Fridge_Ammeter": "amps",
-	"Fridge_Ammeter 2 9aa10389-7abe-44f8-8358-f689561b4267": "amps",
-	"ACS712 - Dishwasher_Ammeter": "amps",
-	
-	"Fridge_Thermistor": "temperature",
-	"Fridge_Thermistor 3 9aa10389-7abe-44f8-8358-f689561b4267": "temperature",
-	
-	"Float Switch - Dishwasher_Water_Consumption": "water",
-
-
-
-	"Moisture Meter - 1": "moisture",
-	"Moisture Meter - 2": "moisture",
-	
-	"Ammeter - 1": "amps",
-	"Ammeter - 1 1 c0431128-f037-45e5-9c7f-dcbe287463d3": "amps",
-	"Ammeter - 2": "amps",
-	
-	"Thermistor - 2": "temperature",
-	"Thermistor - 2 2 c0431128-f037-45e5-9c7f-dcbe287463d3": "temperature",
-	
-	"Water Consumption Sensor - 1": "water",
-}
-
-
-# Device UUIDs owned by MemberA [Not sensitive, methinks?]
-MEMBER_A_DEVICES = {
-	"cta-ocd-gr9-hdt": "smart-fridge-1",
-	"83c68f72-f6ed-4384-ac0c-d0c7c0ca3ef2": "smart-fridge-2",
-	"a6a-1bz-6jj-dw3": "smart-dishwasher-1"
-}
-
-
-# Device UUIDs owned by MemberB [Not sensitive, methinks?]
-MEMBER_B_DEVICES = {
-	"c1o-lt9-8ds-g97": "smart-fridge-1",
-	"cdefe9d6-5ffb-49ba-b35f-95690cf6afaa": "smart-fridge-2",
-	"58g-om1-03l-g0l": "smart-dishwasher-1"
-}
 
 class QueryService:
 	def __init__(self, db_cfg):
 		self.local_db = DatabaseClient(db_cfg["local_url"])
 		self.remote_db = DatabaseClient(db_cfg["remote_url"])
-		self.cutoff_timestamp = int(db_cfg["cutoff_timestamp"])
+		#self.cutoff_timestamp = int(db_cfg["cutoff_timestamp"]) # this went usued
 
 
+	# tests the local/ remote database links by sending a simple SQL query.
 	def test_connections(self):
 		print("\n***** QueryService: Database Connection Test *****")
 		try:
@@ -135,7 +34,7 @@ class QueryService:
 		print("> Database connections work.")
 
 
-	# queries the remote databases asynchronously and returned the combined data [SLOW/ MEMORY INEFFICENT BUT IS WHAT IT IS]
+	# queries both databases asynchronously. returns their combined data.
 	async def get_combined_data_async(self, query_local, query_remote):
 		res_local, res_remote = await asyncio.gather(
 			self.local_db.query_async(query_local),
@@ -146,12 +45,11 @@ class QueryService:
 		return combined
 
 
-	# this calls whatever it needs to get the data necessary
+	# queries both databases then splits the data by MONTH, WEEK, HOUR. returns said split.
 	def get_timesplit_db_data(self):
-		month_db_data = asyncio.run(self.get_combined_data_async(QUERY_LOCAL_MONTH, QUERY_REMOTE_MONTH),
+		month_db_data = asyncio.run(self.get_combined_data_async(sql.QUERY_LOCAL_MONTH, sql.QUERY_REMOTE_MONTH),
 				loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector())) # we need this loopFactory bc Window moment
 
-		# gather up some timestamps for later...
 		dt_now = datetime.now(timezone.utc)
 		cutoff_week = dt_now - timedelta(days=7)
 		cutoff_hour = dt_now - timedelta(hours=1)
@@ -163,8 +61,8 @@ class QueryService:
 		}
 
 
-	# this will load the timesplits and return the normalized month, week, and the hour containers
-	def get_timesplit_normalzied_data(self, db_splits):
+	# normalizes raw database rows split in MONTH, WEEK, HOUR into the expected format for further processing.
+	def normalize_timesplit_data(self, db_splits):
 		return (
 			self.aggregate_normalized_queries(db_splits["month"]),
 			self.aggregate_normalized_queries(db_splits["week"]),
@@ -172,7 +70,8 @@ class QueryService:
 		)
 
 
-	def calculate_average(self, data, sensor):
+	# returns dictionary containing a member's average reading for a particular sensor (ex: amps across all devices)
+	def helper_calculate_sensor_average(self, data, sensor):
 		result = {}
 
 		for member, devices in data.items():
@@ -188,15 +87,15 @@ class QueryService:
 		return result
 
 
+	# calculates and returns the average moisture across all members' devices
 	def get_average_moisture(self):
-		(month, week, hour) = self.get_timesplit_normalzied_data(self.get_timesplit_db_data()) # these are already normalized
+		(month, week, hour) = self.normalize_timesplit_data(self.get_timesplit_db_data()) # these are already normalized
 		(avgMonth, avgWeek, avgHour) = (
-			self.calculate_average(month, "moisture"),
-			self.calculate_average(week, "moisture"),
-			self.calculate_average(hour, "moisture")
+			self.helper_calculate_sensor_average(month, "moisture"),
+			self.helper_calculate_sensor_average(week, "moisture"),
+			self.helper_calculate_sensor_average(hour, "moisture")
 		)
 
-		# I thought these all would be subsets but actually I am trolling... oh well
 		tmp = {}
 		for member in avgMonth:
 			tmp[member] = {}
@@ -212,15 +111,15 @@ class QueryService:
 		return tmp
 
 
+	# calculates and returns the average water consumption across all members' devices
 	def get_average_water_consumption(self):
-		(month, week, hour) = self.get_timesplit_normalzied_data(self.get_timesplit_db_data()) # these are already normalized
+		(month, week, hour) = self.normalize_timesplit_data(self.get_timesplit_db_data()) # these are already normalized
 		(avgMonth, avgWeek, avgHour) = (
-			self.calculate_average(month, "water"),
-			self.calculate_average(week, "water"),
-			self.calculate_average(hour, "water")
+			self.helper_calculate_sensor_average(month, "water"),
+			self.helper_calculate_sensor_average(week, "water"),
+			self.helper_calculate_sensor_average(hour, "water")
 		)
 
-		# I thought these all would be subsets but actually I am trolling... oh well
 		tmp = {}
 		for member in avgMonth:
 			tmp[member] = {}
@@ -236,7 +135,7 @@ class QueryService:
 		return tmp
 
 
-	# iterates through the devices owned by each member. averages readings over a 24hr period. assumtpions documented below.
+	# calculates and returns the total electricity in each member's household.
 	def calculate_total_electricity(self, data):
 		totals = {}
 
@@ -258,8 +157,9 @@ class QueryService:
 		return totals
 
 
+	# calculate and return statistics on the difference between member's electricity consumption.
 	def get_difference_electricity(self):
-		raw_db_24hr = asyncio.run(self.get_combined_data_async(QUERY_LOCAL_24HR, QUERY_REMOTE_24HR),
+		raw_db_24hr = asyncio.run(self.get_combined_data_async(sql.QUERY_LOCAL_24HR, sql.QUERY_REMOTE_24HR),
 				loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector())) # we need this loopFactory bc Window moment
 
 		totals = self.calculate_total_electricity(self.aggregate_normalized_queries(raw_db_24hr))
@@ -279,15 +179,16 @@ class QueryService:
 		}
 
 
+	# converts a singular DB-Row into normalized JSON format.
 	@staticmethod
 	def get_normalized_json(p_json):
 		normalized = {}
 		for key, value in p_json.items():
-			if key not in SENSOR_MAPPINGS:
+			if key not in device_metadata.SENSOR_MAPPINGS:
 				continue
 			
 			try:
-				normalized[SENSOR_MAPPINGS[key]] = float(value) # so will do something like <normalized["moisture"] = 40.2>
+				normalized[device_metadata.SENSOR_MAPPINGS[key]] = float(value) # something like <normalized["moisture"] = 40.2>
 			except (TypeError, ValueError):
 				print("Umm there was a value error... These aren't all floats?")
 				continue
@@ -296,7 +197,7 @@ class QueryService:
 		return normalized
 
 
-	# this is a WIP for how to handle the stats... we'll see how this goes, I guess?
+	# returns JSON representing watched device/ sensors in a normalized format.
 	@staticmethod
 	def aggregate_normalized_queries(rows):
 		stats = {"member_a": {}, "member_b": {}}
@@ -313,12 +214,12 @@ class QueryService:
 			member = None
 			device_name = None
 			asset_uid = le_json["asset_uid"]
-			if asset_uid in MEMBER_A_DEVICES:
+			if asset_uid in device_metadata.MEMBER_A_DEVICES:
 				member = "member_a"
-				device_name = MEMBER_A_DEVICES[asset_uid]
-			elif asset_uid in MEMBER_B_DEVICES:
+				device_name = device_metadata.MEMBER_A_DEVICES[asset_uid]
+			elif asset_uid in device_metadata.MEMBER_B_DEVICES:
 				member = "member_b"
-				device_name = MEMBER_B_DEVICES[asset_uid]
+				device_name = device_metadata.MEMBER_B_DEVICES[asset_uid]
 			else:
 				continue
 
