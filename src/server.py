@@ -49,6 +49,9 @@ def main():
 	
 	# test connections...
 	query_service.test_connections()
+	#query_service.get_average_moisture()
+	#query_service.test_async_then_dump()
+	#query_service.test_normalization_then_dump()
 	print("\n***** Server has been initialized! *****\n")
 	
 	# Main Server Loop .-.
