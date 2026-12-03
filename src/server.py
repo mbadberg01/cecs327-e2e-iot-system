@@ -1,13 +1,12 @@
 # libraries
 import json
-import os
 import socket
 
 # ours
-import ip_utils
-from DatabaseClient import DatabaseClient
-from QueryService import QueryService
+from query_service import QueryService
 from RequestHandler import RequestHandler
+import network_utils
+import protocol
 
 
 DB_CONFIG_NAME = "db-config.json"
@@ -56,8 +55,8 @@ def main():
 	
 	# Main Server Loop .-.
 	try:
-		server_port = ip_utils.get_port_loop()
-		with socket.socket(ip_utils.socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
+		server_port = network_utils.get_port_loop()
+		with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
 			tcp_socket.bind(("0.0.0.0", server_port))
 			tcp_socket.listen(5)
 			print(f"> Server bound to port {server_port}.")
@@ -66,7 +65,7 @@ def main():
 				
 				with client_socket:
 					while True:
-						incoming_data = client_socket.recv(ip_utils.MAX_PACKET_SIZE)
+						incoming_data = client_socket.recv(protocol.RECV_MAX_SIZE)
 						
 						if not incoming_data:
 							break

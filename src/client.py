@@ -1,12 +1,12 @@
 # libraries
 import json
 import socket
-from datetime import datetime, timezone
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 # ours
-import ip_utils
-import queries
+import network_utils
+import protocol
 
 
 TIME_OUT_SECONDS = 5
@@ -56,16 +56,16 @@ def display_electricity_differences(payload):
 
 
 VALID_QUERIES = {
-	"1": queries.avgMoisture,
-	"2": queries.avgWawaConsump,
-	"3": queries.diffElecUse,
+	"1": protocol.avgMoisture,
+	"2": protocol.avgWawaConsump,
+	"3": protocol.diffElecUse,
 }
 
 
 QUERY_RESPONSE_HANDLES = {
-	queries.avgMoisture: display_moisture_averages,
-	queries.avgWawaConsump: display_water_consumption,
-	queries.diffElecUse: display_electricity_differences
+	protocol.avgMoisture: display_moisture_averages,
+	protocol.avgWawaConsump: display_water_consumption,
+	protocol.diffElecUse: display_electricity_differences
 }
 
 
@@ -73,7 +73,7 @@ QUERY_RESPONSE_HANDLES = {
 def main():
 	print("-- Initializing Client --")
 	try:
-		ip_n_port = ip_utils.get_remote_host_loop()
+		ip_n_port = network_utils.get_remote_host_loop()
 		with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
 			tcp_socket.settimeout(TIME_OUT_SECONDS)
 			tcp_socket.connect(ip_n_port)
@@ -84,7 +84,7 @@ def main():
 					continue
 				tcp_socket.sendall(VALID_QUERIES[msg].encode("utf-8"))
 
-				response_data = tcp_socket.recv(ip_utils.MAX_PACKET_SIZE)
+				response_data = tcp_socket.recv(protocol.RECV_MAX_SIZE)
 
 				payload = json.loads(response_data.decode("utf-8").strip())
 				if payload["status"] != 200:

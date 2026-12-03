@@ -1,9 +1,5 @@
-# libraries
-import json
-
 # ours
-import queries
-from QueryService import QueryService
+import protocol
 
 
 class RequestHandler:
@@ -11,9 +7,9 @@ class RequestHandler:
 		self.query_service = query_service
 		
 		self.query_mappings = {
-			queries.avgMoisture: query_service.get_average_moisture,
-			queries.avgWawaConsump: query_service.get_average_water_consumption,
-			queries.diffElecUse: query_service.get_difference_electricity
+			protocol.avgMoisture: query_service.get_average_moisture,
+			protocol.avgWawaConsump: query_service.get_average_water_consumption,
+			protocol.diffElecUse: query_service.get_difference_electricity
 		}
 	
 	def process(self, request):
