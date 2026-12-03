@@ -1,5 +1,4 @@
 # libraries we may or may not be missing
-from datetime import datetime, timedelta, timezone
 import asyncio
 import json
 import psycopg
@@ -8,14 +7,16 @@ import unittest
 
 # ours, whatever we need to import
 import server
-from QueryService import QueryService, QUERY_LOCAL_MONTH, QUERY_REMOTE_MONTH
+import query_service
+import sql_queries as sql
+# ignore any IDE errors... pytest does some magic for us to resolve them.
 
 
 class TestQueryService(unittest.TestCase):
 
 	def setUp(self):
 		config = server.get_config()
-		self.query_service = QueryService(config)
+		self.query_service = query_service.QueryService(config)
 
 
 	def test_get_difference_electricity(self):
@@ -30,7 +31,7 @@ class TestQueryService(unittest.TestCase):
 		print("\n***** QS: Async Batch Queries *****")
 		try:
 			print("> Run Simultaneous")
-			result = asyncio.run(self.query_service.get_combined_data_async(QUERY_LOCAL_MONTH, QUERY_REMOTE_MONTH),
+			result = asyncio.run(self.query_service.get_combined_data_async(sql.QUERY_LOCAL_MONTH, sql.QUERY_REMOTE_MONTH),
 				loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector()))
 			print("> SUCCESS")
 
@@ -58,7 +59,7 @@ class TestQueryService(unittest.TestCase):
 		print("\n***** QS: Normalize DB Rows *****")
 		try:
 			print("Local...")
-			result = self.query_service.local_db.query(QUERY_LOCAL_MONTH)
+			result = self.query_service.local_db.query(sql.QUERY_LOCAL_MONTH)
 			aggregation = self.query_service.aggregate_normalized_queries(result)
 
 			if self.should_dump:
@@ -69,7 +70,7 @@ class TestQueryService(unittest.TestCase):
 
 
 			print("Remote...")
-			result = self.query_service.remote_db.query(QUERY_REMOTE_MONTH)
+			result = self.query_service.remote_db.query(sql.QUERY_REMOTE_MONTH)
 			aggregation = self.query_service.aggregate_normalized_queries(result)
 			print("> SUCCESS")
 
