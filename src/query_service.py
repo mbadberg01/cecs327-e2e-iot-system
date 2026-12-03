@@ -116,7 +116,7 @@ class QueryService:
 	def __init__(self, db_cfg):
 		self.local_db = DatabaseClient(db_cfg["local_url"])
 		self.remote_db = DatabaseClient(db_cfg["remote_url"])
-		self.cutoff_timestamp = int(db_cfg["cutoff_timestamp"])
+		#self.cutoff_timestamp = int(db_cfg["cutoff_timestamp"]) # this went usued
 
 
 	def test_connections(self):

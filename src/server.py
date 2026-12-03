@@ -4,7 +4,7 @@ import socket
 
 # ours
 from query_service import QueryService
-from RequestHandler import RequestHandler
+from request_handler import RequestHandler
 import network_utils
 import protocol
 
@@ -12,11 +12,12 @@ import protocol
 DB_CONFIG_NAME = "db-config.json"
 
 
+# tries to create server's database configuraiton file.
 def try_generate_config():
 	try:
 		with open(DB_CONFIG_NAME, "xt") as file:
-			file.write(json.dumps( { "local_url": "", "remote_url": "", "cutoff_timestamp": 0}, indent=4))
-	except:
+			file.write(json.dumps( { "local_url": "", "remote_url": ""}, indent=4))
+	except PermissionError:
 		print("Could not make config.\nThe program will now exit.")
 		exit(1)
 
