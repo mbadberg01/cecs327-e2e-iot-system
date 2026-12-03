@@ -7,110 +7,10 @@ import selectors
 
 # ours
 from database_client import DatabaseClient
-
-""" WHEN DID THE MERGE HAPPEN?
-In my database: `2026-11-29 03:58:06.217+00` is the createdAt timestamp.
-That is where the first item occurred. It has a `payload` with the following 'timestamp': 1795924686
-
-Anything from the remote DB before this is not in **my** local DB
-"""
+import sql_queries as sql
+import device_metadata
 
 
-# mine was called **exactly** `IoT_Data_virtual`
-QUERY_LOCAL_MONTH = """
-SELECT payload, "createdAt"
-	FROM public."IoT_Data_virtual"
-	WHERE "createdAt" >= NOW() - INTERVAL '1 month'
-	ORDER BY "createdAt" DESC;
-"""
-
-
-QUERY_LOCAL_24HR = """
-SELECT payload, "createdAt"
-	FROM public."IoT_Data_virtual"
-	WHERE "createdAt" >= NOW() - INTERVAL '24 hours'
-	ORDER BY "createdAt" DESC;
-"""
-
-
-QUERY_LOCAL_ALL_TIME = """
-SELECT payload, "createdAt"
-	FROM public."IoT_Data_virtual"
-	ORDER BY "createdAt" DESC;
-"""
-
-
-# theirs was called **exactly** `IOT_Data_virtual`
-QUERY_REMOTE_MONTH = """
-SELECT payload, "createdAt"
-	FROM public."IOT_Data_virtual"
-	WHERE "createdAt" >= NOW() - INTERVAL '1 month'
-		AND "createdAt" < '2026-11-29 03:58:06.217+00'
-	ORDER BY "createdAt" DESC;
-"""
-
-
-QUERY_REMOTE_24HR = """
-SELECT payload, "createdAt"
-	FROM public."IOT_Data_virtual"
-	WHERE "createdAt" >= NOW() - INTERVAL '24 hours'
-		AND "createdAt" < '2026-11-29 03:58:06.217+00'
-	ORDER BY "createdAt" DESC;
-"""
-
-
-QUERY_REMOTE_ALL_TIME = """
-SELECT payload, "createdAt"
-	FROM public."IOT_Data_virtual"
-	WHERE "createdAt" < '2026-11-29 03:58:06.217+00'
-	ORDER BY "createdAt" DESC;
-"""
-
-
-# add any other mappings here
-SENSOR_MAPPINGS = {
-	"Fridge_MoistureMeter": "moisture",
-	"Fridge_MoistureMeter 1 9aa10389-7abe-44f8-8358-f689561b4267": "moisture",
-	
-	"Fridge_Ammeter": "amps",
-	"Fridge_Ammeter 2 9aa10389-7abe-44f8-8358-f689561b4267": "amps",
-	"ACS712 - Dishwasher_Ammeter": "amps",
-	
-	"Fridge_Thermistor": "temperature",
-	"Fridge_Thermistor 3 9aa10389-7abe-44f8-8358-f689561b4267": "temperature",
-	
-	"Float Switch - Dishwasher_Water_Consumption": "water",
-
-
-
-	"Moisture Meter - 1": "moisture",
-	"Moisture Meter - 2": "moisture",
-	
-	"Ammeter - 1": "amps",
-	"Ammeter - 1 1 c0431128-f037-45e5-9c7f-dcbe287463d3": "amps",
-	"Ammeter - 2": "amps",
-	
-	"Thermistor - 2": "temperature",
-	"Thermistor - 2 2 c0431128-f037-45e5-9c7f-dcbe287463d3": "temperature",
-	
-	"Water Consumption Sensor - 1": "water",
-}
-
-
-# Device UUIDs owned by MemberA [Not sensitive, methinks?]
-MEMBER_A_DEVICES = {
-	"cta-ocd-gr9-hdt": "smart-fridge-1",
-	"83c68f72-f6ed-4384-ac0c-d0c7c0ca3ef2": "smart-fridge-2",
-	"a6a-1bz-6jj-dw3": "smart-dishwasher-1"
-}
-
-
-# Device UUIDs owned by MemberB [Not sensitive, methinks?]
-MEMBER_B_DEVICES = {
-	"c1o-lt9-8ds-g97": "smart-fridge-1",
-	"cdefe9d6-5ffb-49ba-b35f-95690cf6afaa": "smart-fridge-2",
-	"58g-om1-03l-g0l": "smart-dishwasher-1"
-}
 
 class QueryService:
 	def __init__(self, db_cfg):
@@ -146,7 +46,7 @@ class QueryService:
 
 	# this calls whatever it needs to get the data necessary
 	def get_timesplit_db_data(self):
-		month_db_data = asyncio.run(self.get_combined_data_async(QUERY_LOCAL_MONTH, QUERY_REMOTE_MONTH),
+		month_db_data = asyncio.run(self.get_combined_data_async(sql.QUERY_LOCAL_MONTH, sql.QUERY_REMOTE_MONTH),
 				loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector())) # we need this loopFactory bc Window moment
 
 		# gather up some timestamps for later...
@@ -257,7 +157,7 @@ class QueryService:
 
 
 	def get_difference_electricity(self):
-		raw_db_24hr = asyncio.run(self.get_combined_data_async(QUERY_LOCAL_24HR, QUERY_REMOTE_24HR),
+		raw_db_24hr = asyncio.run(self.get_combined_data_async(sql.QUERY_LOCAL_24HR, sql.QUERY_REMOTE_24HR),
 				loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector())) # we need this loopFactory bc Window moment
 
 		totals = self.calculate_total_electricity(self.aggregate_normalized_queries(raw_db_24hr))
@@ -281,11 +181,11 @@ class QueryService:
 	def get_normalized_json(p_json):
 		normalized = {}
 		for key, value in p_json.items():
-			if key not in SENSOR_MAPPINGS:
+			if key not in device_metadata.SENSOR_MAPPINGS:
 				continue
 			
 			try:
-				normalized[SENSOR_MAPPINGS[key]] = float(value) # so will do something like <normalized["moisture"] = 40.2>
+				normalized[device_metadata.SENSOR_MAPPINGS[key]] = float(value) # so will do something like <normalized["moisture"] = 40.2>
 			except (TypeError, ValueError):
 				print("Umm there was a value error... These aren't all floats?")
 				continue
@@ -311,12 +211,12 @@ class QueryService:
 			member = None
 			device_name = None
 			asset_uid = le_json["asset_uid"]
-			if asset_uid in MEMBER_A_DEVICES:
+			if asset_uid in device_metadata.MEMBER_A_DEVICES:
 				member = "member_a"
-				device_name = MEMBER_A_DEVICES[asset_uid]
-			elif asset_uid in MEMBER_B_DEVICES:
+				device_name = device_metadata.MEMBER_A_DEVICES[asset_uid]
+			elif asset_uid in device_metadata.MEMBER_B_DEVICES:
 				member = "member_b"
-				device_name = MEMBER_B_DEVICES[asset_uid]
+				device_name = device_metadata.MEMBER_B_DEVICES[asset_uid]
 			else:
 				continue
 
