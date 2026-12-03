@@ -10,7 +10,7 @@ import protocol
 
 
 # time (in seconds) to wait before timing out
-TIME_OUT_SECONDS = 5
+TIME_OUT_SECONDS = 12
 
 
 # converts a datetime to Pacifist Standard Time
@@ -38,7 +38,7 @@ def helper_display_average(payload, title):
 				if value is None:
 					print(f" › {key}: No data")
 				else:
-					print(f" › {key}: {value} ({unit})")
+					print(f" › {key}: {value:.3f} ({unit})")
 
 
 # takes fridge-moisture-payload data and displays it.
@@ -61,7 +61,7 @@ def display_electricity_differences(payload):
 	print(f" › Difference in Use: {payload['diff']:.3f} {payload['unit']}")
 
 
-
+# map for valid menu option queries... kinda weird use to then go into the CLIENT_QUERY_HANDLES but eh
 MENU_QUERY_OPTIONS = {
 	"1": protocol.QUERY_AVERAGE_MOISTURE,
 	"2": protocol.QUERY_AVERAGE_WATER,
@@ -69,6 +69,7 @@ MENU_QUERY_OPTIONS = {
 }
 
 
+# map for a protocol.QUERY_X to a local helper function.
 CLIENT_QUERY_HANDLES = {
 	protocol.QUERY_AVERAGE_MOISTURE: display_moisture_averages,
 	protocol.QUERY_AVERAGE_WATER: display_water_consumption,
