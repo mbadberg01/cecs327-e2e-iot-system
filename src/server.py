@@ -12,7 +12,7 @@ import protocol
 DB_CONFIG_NAME = "db-config.json"
 
 
-# tries to create server's database configuraiton file.
+# tries to create server's database configuration file.
 def try_generate_config():
 	try:
 		with open(DB_CONFIG_NAME, "xt") as file:
@@ -22,10 +22,11 @@ def try_generate_config():
 		exit(1)
 
 
+# attempts to
 def get_config():
 	try:
 		with open(DB_CONFIG_NAME, "rt") as file:
-			tmp = json.load(file);
+			tmp = json.load(file)
 			
 			if not tmp:
 				print("Error when loading config. It was None.")
@@ -39,7 +40,7 @@ def get_config():
 
 
 def main():
-	print("***** Initializing Server *****")
+	print("***** Server Initializing *****")
 	
 	# build DB
 	print("> Loading config...")
@@ -47,23 +48,23 @@ def main():
 	query_service = QueryService(config)
 	request_handler = RequestHandler(query_service)
 	
-	# test connections...
+	# performs a simple SQL query on the linked databases. if no errors are thrown, then we are linked OK.
 	query_service.test_connections()
-	#query_service.get_average_moisture()
-	#query_service.test_async_then_dump()
-	#query_service.test_normalization_then_dump()
+
+	# nothing else to set up
 	print("\n***** Server has been initialized! *****\n")
 	
-	# Main Server Loop .-.
 	try:
 		server_port = network_utils.get_port_loop()
+
 		with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp_socket:
 			tcp_socket.bind(("0.0.0.0", server_port))
 			tcp_socket.listen(5)
 			print(f"> Server bound to port {server_port}.")
+
 			while True:
 				client_socket, client_addr = tcp_socket.accept()
-				
+
 				with client_socket:
 					while True:
 						incoming_data = client_socket.recv(protocol.RECV_MAX_SIZE)
@@ -72,28 +73,18 @@ def main():
 							break
 						
 						msg = incoming_data.decode("utf-8")
-						
-						# BEGIN - DEBUG
-						print(f"DEBUG:: Remote message: '{msg}'.")
-						# END - DEBUG
+						#print(f"DEBUG:: Remote message: '{msg}'.")
 						
 						response = request_handler.process(msg)
-						
-						# BEGIN - DEBUG
-						print(f"DEBUG:: I will send: '{response}'.")
-						# END - DEBUG
+						#print(f"DEBUG:: I will send: '{response}'.")
 						
 						client_socket.sendall((json.dumps(response) + '\n').encode("utf-8"))
-						# ==================================================
 	except KeyboardInterrupt:
 		print("\nServer - KeyboardInterrupt: Stopping server.")
 	except Exception as ex:
 		print(f"\nServer - Unhandled: {ex}")
 	finally:
 		print("\nServer: Finished.")
-
-	# Our story ends here.
-	input("Press 'Enter' to exit.")
 
 
 if __name__ == "__main__":
