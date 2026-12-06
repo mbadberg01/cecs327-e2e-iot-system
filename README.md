@@ -50,6 +50,34 @@ python src/server.py
 # Required Modules
 - psycopg
 
+# Additional information!
+
+## How the System Connects
+The `client` directly connects to a working `server`.
+
+The `server` has a `ResponseHandler` object that handles an incoming request from a `client`.
+
+Should the request be a valid query, then the `ResponseHandler` gives it to its dedicated `QueryService` object who then processes the query.
+
+The `QueryService` has two linked database URLs. The `local` and `remote` database connections. These are configured in the `db-config.json` which is generated during
+the first run or manually created.
+
+`local_url` defines the local database url to query for local requests.
+`remote_url` defines the remote database url to query for remote requests, as needed.
+
+Queries are made to these sources, aggregated by the `QueryService`, processed for the necessary query (ex: averaging) and then returned to the `client` in a JSON-format.
+Similar to typical REST APIs.
+
+## How Distributed Query Processing was Implemented
+Well, we had the `client` who wanted the data send it to the server.
+The `server` then proceeded to query the necessary databases for data needed for the `server`'s query function (ex: averaging).
+
+## Query Completeness?
+We originally had a function which could determine the cutoff date, but we elected for a hard-coded solution whilst debugging and that was the final one left in.
+
+## How DataNiz Metadata/ Data-Sharing Were Used
+We used UUID of each device to build our `device_metada.py` mappings.
+
 # AI Disclosure
 AI tools were used in the development of this project.
 
