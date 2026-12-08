@@ -1,0 +1,5 @@
+{
+    "local_url": "postgresql://neondb_owner:npg_tyrnzmgFI3d9@ep-sweet-voice-bcbijnu7-pooler.c-16.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require",
+    "remote_url": "postgresql://neondb_owner:npg_gdFkGmtT1O6c@ep-gentle-truth-arlnfp1n-pooler.c-4.us-west-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require",
+    "cutoff_timestamp": 0
+}

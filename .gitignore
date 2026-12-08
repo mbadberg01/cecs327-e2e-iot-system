@@ -1,8 +1,8 @@
 # Manually added .-.
-db-config.json
 DUMP*.json
 .noInclude/
 *.idea*
+*.DS_Store
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
