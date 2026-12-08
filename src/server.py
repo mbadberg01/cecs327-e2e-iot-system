@@ -1,6 +1,7 @@
 # libraries
 import json
 import socket
+import threading
 
 # ours
 from query_service import QueryService
@@ -39,6 +40,26 @@ def get_config():
 		exit(2)
 
 
+def handle_client_junk(client_socket, client_addr, request_handler):
+	print(f" › Client connection @ {client_addr}")
+	client_socket.settimeout(30)
+	
+	with client_socket:
+		while True:
+			incoming_data = client_socket.recv(protocol.RECV_MAX_SIZE)
+
+			if not incoming_data:
+				break
+
+			msg = incoming_data.decode("utf-8")
+			print(f"client[{client_addr}]: \"{msg}\"")
+
+			response = request_handler.process(msg)
+			print(f"server.response: \"{response}\"")
+
+			client_socket.sendall((json.dumps(response) + '\n').encode("utf-8"))
+
+
 def main():
 	print("***** Server Initializing *****")
 	
@@ -65,20 +86,9 @@ def main():
 			while True:
 				client_socket, client_addr = tcp_socket.accept()
 
-				with client_socket:
-					while True:
-						incoming_data = client_socket.recv(protocol.RECV_MAX_SIZE)
-						
-						if not incoming_data:
-							break
-						
-						msg = incoming_data.decode("utf-8")
-						#print(f"DEBUG:: Remote message: '{msg}'.")
-						
-						response = request_handler.process(msg)
-						#print(f"DEBUG:: I will send: '{response}'.")
-						
-						client_socket.sendall((json.dumps(response) + '\n').encode("utf-8"))
+				client_thread = threading.Thread(target=handle_client_junk, args=(client_socket, client_addr, request_handler), daemon=True)
+				client_thread.start()
+
 	except KeyboardInterrupt:
 		print("\nServer - KeyboardInterrupt: Stopping server.")
 	except Exception as ex:
